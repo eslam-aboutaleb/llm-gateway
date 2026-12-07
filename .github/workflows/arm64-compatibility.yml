@@ -126,10 +126,19 @@ jobs:
           tar -xzf "$TARBALL" grype
           sudo install -m 0755 grype /usr/local/bin/grype
           grype version
+          set +e
           grype "${{ steps.images.outputs.primary_image }}" \
             --fail-on high \
             -o sarif=grype.sarif \
             -o json=grype.json
+          RC=$?
+          set -e
+          if [[ $RC -ne 0 ]]; then
+            echo "grype exited $RC; findings at or above high:"
+            jq -r '.matches[]? | "\(.vulnerability.severity)\t\(.vulnerability.id)\t\(.artifact.name)\t\(.artifact.version)\tfix: \((.vulnerability.fix.versions // []) | join(","))"' grype.json \
+              | sort | uniq -c | sort -rn | head -40
+            exit $RC
+          fi
           test -s grype.sarif
 
       - name: Verify digests and architectures
@@ -163,13 +172,6 @@ jobs:
             echo "$FAILED image(s) do not support linux/arm64"
             exit 1
           fi
-
-      - name: Upload SBOM
-        uses: github/codeql-action/upload-sarif@v3
-        if: always()
-        with:
-          sarif_file: sbom.spdx.json
-          category: sbom
 
       - name: Upload Grype SARIF
         uses: github/codeql-action/upload-sarif@v3
