@@ -112,13 +112,23 @@ jobs:
           format: spdx-json
           output-file: sbom.spdx.json
 
-      - name: Setup Grype (Vulnerability Scan)
-        uses: anchore/grype-action@v1
-        with:
-          image: ${{ steps.images.outputs.primary_image }}
-          fail-on-severity: high
-          output-format: sarif
-          output-file: grype.sarif
+      - name: Install Grype (pinned) and scan for vulnerabilities
+        env:
+          GRYPE_VERSION: v0.122.1
+        run: |
+          set -euo pipefail
+          ARCH=$(uname -m); case "$ARCH" in x86_64) A=amd64;; aarch64) A=arm64;; *) echo "unsupported arch $ARCH"; exit 1;; esac
+          curl -fsSL -o grype.tgz "https://github.com/anchore/grype/releases/download/${GRYPE_VERSION}/grype_${GRYPE_VERSION#v}_linux_${A}.tar.gz"
+          curl -fsSL -o grype_checksums.txt "https://github.com/anchore/grype/releases/download/${GRYPE_VERSION}/grype_${GRYPE_VERSION#v}_checksums.txt"
+          grep " grype_${GRYPE_VERSION#v}_linux_${A}.tar.gz$" grype_checksums.txt | sha256sum --check --strict
+          tar -xzf grype.tgz grype
+          sudo install -m 0755 grype /usr/local/bin/grype
+          grype version
+          grype "${{ steps.images.outputs.primary_image }}" \
+            --fail-on high \
+            -o sarif=grype.sarif \
+            -o json=grype.json
+          test -s grype.sarif
 
       - name: Verify digests and architectures
         run: |

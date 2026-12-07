@@ -48,7 +48,7 @@ jobs:
       - name: Setup Terramate
         uses: terramate-io/terramate-action@v3
         with:
-          version: "latest"
+          version: "0.17.4"
 
       - name: Configure OCI Credentials
         env:
