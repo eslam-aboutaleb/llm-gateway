@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   quality:
-    uses: eslam-aboutaleb/ci-workflows/.github/workflows/ci.yml@cb10612004f98e6ec10158af72c4d0e1a044e436
+    uses: eslam-aboutaleb/ci-workflows/.github/workflows/ci.yml@3d296a47fa3a386440cba9271d258ad15d602e28
     permissions:
       contents: read
       actions: read
