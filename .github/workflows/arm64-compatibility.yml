@@ -118,10 +118,12 @@ jobs:
         run: |
           set -euo pipefail
           ARCH=$(uname -m); case "$ARCH" in x86_64) A=amd64;; aarch64) A=arm64;; *) echo "unsupported arch $ARCH"; exit 1;; esac
-          curl -fsSL -o grype.tgz "https://github.com/anchore/grype/releases/download/${GRYPE_VERSION}/grype_${GRYPE_VERSION#v}_linux_${A}.tar.gz"
-          curl -fsSL -o grype_checksums.txt "https://github.com/anchore/grype/releases/download/${GRYPE_VERSION}/grype_${GRYPE_VERSION#v}_checksums.txt"
-          grep " grype_${GRYPE_VERSION#v}_linux_${A}.tar.gz$" grype_checksums.txt | sha256sum --check --strict
-          tar -xzf grype.tgz grype
+          TARBALL="grype_${GRYPE_VERSION#v}_linux_${A}.tar.gz"
+          BASE="https://github.com/anchore/grype/releases/download/${GRYPE_VERSION}"
+          curl -fsSL -o "$TARBALL" "$BASE/$TARBALL"
+          curl -fsSL -o grype_checksums.txt "$BASE/grype_${GRYPE_VERSION#v}_checksums.txt"
+          grep " $TARBALL$" grype_checksums.txt | sha256sum --check --strict
+          tar -xzf "$TARBALL" grype
           sudo install -m 0755 grype /usr/local/bin/grype
           grype version
           grype "${{ steps.images.outputs.primary_image }}" \
