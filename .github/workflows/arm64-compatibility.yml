@@ -112,13 +112,34 @@ jobs:
           format: spdx-json
           output-file: sbom.spdx.json
 
-      - name: Setup Grype (Vulnerability Scan)
-        uses: anchore/grype-action@v1
-        with:
-          image: ${{ steps.images.outputs.primary_image }}
-          fail-on-severity: high
-          output-format: sarif
-          output-file: grype.sarif
+      - name: Install Grype (pinned) and scan for vulnerabilities
+        env:
+          GRYPE_VERSION: v0.122.1
+        run: |
+          set -euo pipefail
+          ARCH=$(uname -m); case "$ARCH" in x86_64) A=amd64;; aarch64) A=arm64;; *) echo "unsupported arch $ARCH"; exit 1;; esac
+          TARBALL="grype_${GRYPE_VERSION#v}_linux_${A}.tar.gz"
+          BASE="https://github.com/anchore/grype/releases/download/${GRYPE_VERSION}"
+          curl -fsSL -o "$TARBALL" "$BASE/$TARBALL"
+          curl -fsSL -o grype_checksums.txt "$BASE/grype_${GRYPE_VERSION#v}_checksums.txt"
+          grep " $TARBALL$" grype_checksums.txt | sha256sum --check --strict
+          tar -xzf "$TARBALL" grype
+          sudo install -m 0755 grype /usr/local/bin/grype
+          grype version
+          set +e
+          grype "${{ steps.images.outputs.primary_image }}" \
+            --fail-on high \
+            -o sarif=grype.sarif \
+            -o json=grype.json
+          RC=$?
+          set -e
+          if [[ $RC -ne 0 ]]; then
+            echo "grype exited $RC; findings at or above high:"
+            jq -r '.matches[]? | "\(.vulnerability.severity)\t\(.vulnerability.id)\t\(.artifact.name)\t\(.artifact.version)\tfix: \((.vulnerability.fix.versions // []) | join(","))"' grype.json \
+              | sort | uniq -c | sort -rn | head -40
+            exit $RC
+          fi
+          test -s grype.sarif
 
       - name: Verify digests and architectures
         run: |
@@ -151,13 +172,6 @@ jobs:
             echo "$FAILED image(s) do not support linux/arm64"
             exit 1
           fi
-
-      - name: Upload SBOM
-        uses: github/codeql-action/upload-sarif@v3
-        if: always()
-        with:
-          sarif_file: sbom.spdx.json
-          category: sbom
 
       - name: Upload Grype SARIF
         uses: github/codeql-action/upload-sarif@v3
