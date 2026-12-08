@@ -11,7 +11,7 @@ updates:
       - "dependencies"
       - "github-actions"
 
-  - package-ecosystem: "docker"
+  - package-ecosystem: "docker-compose"
     directory: "/gateway"
     schedule:
       interval: "weekly"
